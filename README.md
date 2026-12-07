@@ -2,6 +2,16 @@
 
 A full-stack cold-emailing platform for job seekers targeting Indian startups. It ranks founders against your profile, drafts personalized emails from real profile-to-founder overlap, tracks outreach, and generates follow-up sequences — with zero paid APIs and $0/month infrastructure.
 
+## Live Demo
+
+| | URL |
+|---|---|
+| **Frontend** | https://proofr-frontend.vercel.app |
+| **Backend API** | https://proofr-backend.onrender.com |
+| **API Docs** | https://proofr-backend.onrender.com/docs |
+
+> The backend runs on Render's free tier and sleeps after 15 minutes of inactivity. The first request after sleep takes ~30 seconds — the dashboard shows a "waking up" indicator and retries automatically.
+
 ---
 
 ## Features
@@ -245,7 +255,9 @@ pytest tests/ -v
 
 ### Backend (Render.com)
 
-A `render.yaml` is included. For manual setup:
+Live at: **https://proofr-backend.onrender.com** | API docs: **https://proofr-backend.onrender.com/docs**
+
+A `render.yaml` is included for one-click deploy. For manual setup:
 
 1. New Web Service → connect repo
 2. **Root directory:** `backend`
