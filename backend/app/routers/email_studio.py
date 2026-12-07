@@ -12,7 +12,7 @@ from app.models.outreach import EmailDraft
 from app.models.profile import Profile
 from app.models.startup import Founder, Startup
 from app.services.matcher import compute_match_score
-from app.services.email_generator import generate_email
+from app.services.email_generator import generate_email, get_subject_alternatives, generate_followup_email
 from app.services.email_sender import send_test_email
 from app.config import settings
 
@@ -129,11 +129,20 @@ def generate_email_draft(request: GenerateEmailRequest, db: Session = Depends(ge
         db.commit()
         db.refresh(draft)
 
+    subject_alts = get_subject_alternatives(
+        profile_name=profile.name or "",
+        founder_name=founder.name,
+        startup_name=startup.name,
+        startup_industry=startup.industry or "",
+        used_subject=subject,
+    )
+
     return {
         "draft": draft.to_dict(),
         "match_score": score,
         "match_reasons": reasons,
         "generation_method": "groq" if settings.groq_api_key else "template",
+        "subject_alternatives": subject_alts,
     }
 
 
@@ -220,4 +229,48 @@ def send_test(email_id: int, request: SendTestRequest, db: Session = Depends(get
     return {
         **result,
         "draft": draft.to_dict(),
+    }
+
+
+@router.post("/email/{draft_id}/followup")
+def generate_followup(draft_id: int, db: Session = Depends(get_db)):
+    """
+    Generate a brief follow-up email based on an existing draft.
+    Follow-ups are 3-4 sentences: shorter, softer tone, clear break-up option.
+    """
+    draft = db.query(EmailDraft).filter(EmailDraft.id == draft_id).first()
+    if not draft:
+        raise HTTPException(status_code=404, detail=f"Draft {draft_id} not found.")
+
+    founder = db.query(Founder).filter(Founder.id == draft.founder_id).first()
+    profile = db.query(Profile).filter(Profile.id == draft.profile_id).first()
+
+    if not founder or not profile:
+        raise HTTPException(status_code=404, detail="Founder or profile not found.")
+
+    startup_name = founder.startup.name if founder.startup else "your company"
+
+    followup_subject, followup_body = generate_followup_email(
+        profile_name=profile.name or "",
+        founder_name=founder.name,
+        startup_name=startup_name,
+        original_subject=draft.subject or "",
+    )
+
+    followup_draft = EmailDraft(
+        profile_id=draft.profile_id,
+        founder_id=draft.founder_id,
+        subject=followup_subject,
+        body=followup_body,
+        status="draft",
+    )
+    followup_draft.match_context = draft.match_context or {}
+    db.add(followup_draft)
+    db.commit()
+    db.refresh(followup_draft)
+
+    return {
+        "draft": followup_draft.to_dict(),
+        "type": "followup",
+        "message": f"Follow-up draft created for {founder.name}",
     }

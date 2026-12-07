@@ -317,6 +317,86 @@ Write the email now:"""
 
 
 # ---------------------------------------------------------------------------
+# Subject line alternatives
+# ---------------------------------------------------------------------------
+
+def get_subject_alternatives(
+    profile_name: str,
+    founder_name: str,
+    startup_name: str,
+    startup_industry: str,
+    used_subject: str,
+) -> list[str]:
+    """Return up to 3 subject line alternatives (excluding the one already used)."""
+    first_name = profile_name.split()[0] if profile_name else "Engineer"
+    founder_first = founder_name.split()[0] if founder_name else "Founder"
+    seed = hash(f"{profile_name}{founder_name}{startup_name}") % 100
+
+    all_subjects = [
+        f"{first_name} → interested in what {startup_name} is building",
+        f"Quick intro from {first_name} — {startup_industry} background",
+        f"{first_name} reaching out re: {startup_name}",
+        f"Admiring {startup_name}'s work — from {first_name}",
+        f"{founder_first}, following {startup_name}'s progress",
+        f"Would love to contribute to {startup_name}",
+        f"{first_name} — {startup_industry} engineer, curious about {startup_name}",
+    ]
+
+    return [s for s in all_subjects if s != used_subject][:3]
+
+
+# ---------------------------------------------------------------------------
+# Follow-up email generator
+# ---------------------------------------------------------------------------
+
+def generate_followup_email(
+    profile_name: str,
+    founder_name: str,
+    startup_name: str,
+    original_subject: str,
+) -> tuple[str, str]:
+    """
+    Generate a brief 3-4 sentence follow-up email.
+    Follow-ups should be shorter and more casual than the original.
+    """
+    first_name = profile_name.split()[0] if profile_name else "I"
+    founder_first = founder_name.split()[0] if founder_name else "there"
+    subject = f"Re: {original_subject}"
+
+    # Three styles: neutral circle-back, value-add, polite break-up
+    templates = [
+        (
+            f"Hi {founder_first},\n\n"
+            f"Just circling back on my note from last week. I'm still genuinely interested in what "
+            f"{startup_name} is building and would love a brief conversation if you have the bandwidth.\n\n"
+            f"No pressure if the timing isn't right — happy to reconnect whenever works for you.\n\n"
+            f"Thanks,\n{first_name}"
+        ),
+        (
+            f"Hey {founder_first},\n\n"
+            f"Following up briefly in case my earlier email got lost in your inbox. "
+            f"I know founders get a lot of cold messages, so I'll keep this short — "
+            f"I'd genuinely value 15 minutes of your time.\n\n"
+            f"If there isn't a fit right now, that's completely fine too — just let me know.\n\n"
+            f"Best,\n{first_name}"
+        ),
+        (
+            f"Hi {founder_first},\n\n"
+            f"One more note before I stop following up. I remain genuinely interested in "
+            f"{startup_name}'s direction, and if there's ever an opportunity to contribute, "
+            f"I'd welcome the conversation.\n\n"
+            f"This is my last follow-up — no more after this. Either way, I hope {startup_name} "
+            f"continues to do well.\n\n"
+            f"Thanks for your time,\n{first_name}"
+        ),
+    ]
+
+    seed = hash(f"{profile_name}{founder_name}") % 3
+    body = templates[seed]
+    return subject, body
+
+
+# ---------------------------------------------------------------------------
 # Main entry point
 # ---------------------------------------------------------------------------
 

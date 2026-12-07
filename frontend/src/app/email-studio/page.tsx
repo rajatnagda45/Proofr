@@ -137,6 +137,8 @@ function EmailStudioContent() {
   const [showSendDialog, setShowSendDialog] = useState(false);
   const [sendDialogError, setSendDialogError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [subjectAlternatives, setSubjectAlternatives] = useState<string[]>([]);
+  const [showQualityBreakdown, setShowQualityBreakdown] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [founderSearch, setFounderSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -187,6 +189,9 @@ function EmailStudioContent() {
       setEditedSubject((draft as EmailDraft).subject);
       setEditedBody((draft as EmailDraft).body);
       setIsDirty(false);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const alts = (result as any).subject_alternatives ?? [];
+      setSubjectAlternatives(alts);
       setAllDrafts((prev) => [(draft as EmailDraft), ...prev.filter((d) => d.id !== (draft as EmailDraft).id)]);
       setSuccess('Email generated successfully!');
       setTimeout(() => setSuccess(null), 3000);
@@ -261,16 +266,35 @@ function EmailStudioContent() {
   const wordCount = editedBody ? editedBody.trim().split(/\s+/).filter(Boolean).length : 0;
   const readingTimeSec = Math.ceil(wordCount / 3);
   const readingTimeLabel = readingTimeSec < 60 ? `${readingTimeSec}s read` : `${Math.ceil(readingTimeSec / 60)}m read`;
-  const personalizationScore = editedBody
-    ? (() => {
-        const specific = [selectedFounder?.name, selectedFounder?.startup?.name, selectedFounder?.startup?.industry]
-          .filter(Boolean)
-          .filter((s) => editedBody.toLowerCase().includes((s as string).toLowerCase())).length;
-        if (specific >= 3) return { label: 'Highly personalized', color: 'text-success' };
-        if (specific >= 2) return { label: 'Personalized', color: 'text-accent' };
-        return { label: 'Generic', color: 'text-warning' };
-      })()
-    : null;
+
+  const emailQuality = (() => {
+    if (!editedBody) return null;
+    const bodyLower = editedBody.toLowerCase();
+    const founderFirst = (selectedFounder?.name || '').split(' ')[0].toLowerCase();
+    const companyLower = (selectedFounder?.startup?.name || '').toLowerCase();
+
+    const lengthScore = wordCount >= 120 && wordCount <= 220 ? 25 : wordCount >= 80 && wordCount <= 280 ? 15 : 5;
+    const specificityScore = (founderFirst && bodyLower.includes(founderFirst) ? 10 : 0) +
+      (companyLower && bodyLower.includes(companyLower) ? 15 : 0);
+    const ctaScore = /\?|15.min|20.min|chat|call|talk|connect|conversation|brief/.test(bodyLower) ? 25 : 0;
+    const concisenessScore = wordCount <= 200 ? 15 : wordCount <= 250 ? 8 : 0;
+    const closingScore = /(thanks|regards|best|cheers)/i.test(editedBody) ? 10 : 0;
+    const total = Math.min(lengthScore + specificityScore + ctaScore + concisenessScore + closingScore, 100);
+
+    return {
+      total,
+      label: total >= 80 ? 'Send-ready' : total >= 60 ? 'Good' : total >= 40 ? 'Needs work' : 'Too generic',
+      color: total >= 80 ? 'text-success' : total >= 60 ? 'text-accent' : total >= 40 ? 'text-warning' : 'text-error',
+      bgColor: total >= 80 ? 'bg-success/10 border-success/20' : total >= 60 ? 'bg-accent/10 border-accent/20' : total >= 40 ? 'bg-warning/10 border-warning/20' : 'bg-error/10 border-error/20',
+      breakdown: [
+        { label: 'Length', score: lengthScore, max: 25, tip: `${wordCount} words (ideal: 120–220)` },
+        { label: 'Specificity', score: specificityScore, max: 25, tip: 'Names founder + company' },
+        { label: 'Clear ask', score: ctaScore, max: 25, tip: 'Has a specific call to action' },
+        { label: 'Conciseness', score: concisenessScore, max: 15, tip: 'Under 200 words is ideal' },
+        { label: 'Closing', score: closingScore, max: 10, tip: 'Professional sign-off present' },
+      ],
+    };
+  })();
 
   const handleCopy = () => {
     const text = `Subject: ${editedSubject}\n\n${editedBody}`;
@@ -475,14 +499,30 @@ function EmailStudioContent() {
                     {previewMode ? (
                       <p className="text-sm font-medium text-text-primary py-1">{editedSubject}</p>
                     ) : (
-                      <input
-                        value={editedSubject}
-                        onChange={(e) => {
-                          setEditedSubject(e.target.value);
-                          setIsDirty(true);
-                        }}
-                        className="w-full px-3 py-2 bg-surface-elevated border border-border rounded-md text-sm text-text-primary focus:outline-none focus:border-accent/50"
-                      />
+                      <>
+                        <input
+                          value={editedSubject}
+                          onChange={(e) => {
+                            setEditedSubject(e.target.value);
+                            setIsDirty(true);
+                          }}
+                          className="w-full px-3 py-2 bg-surface-elevated border border-border rounded-md text-sm text-text-primary focus:outline-none focus:border-accent/50"
+                        />
+                        {subjectAlternatives.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5 items-center">
+                            <span className="text-2xs text-[#555]">Try:</span>
+                            {subjectAlternatives.map((alt, i) => (
+                              <button
+                                key={i}
+                                onClick={() => { setEditedSubject(alt); setIsDirty(true); }}
+                                className="text-2xs px-2 py-0.5 rounded-full border border-border bg-surface-elevated text-text-secondary hover:border-accent/40 hover:text-accent transition-colors"
+                              >
+                                {alt}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -510,29 +550,54 @@ function EmailStudioContent() {
                   </div>
                 </div>
 
-                {/* Quality signals bar */}
-                <div className="flex items-center gap-3 px-4 py-2 border-t border-border bg-surface-elevated/40">
-                  <span className="text-2xs text-text-secondary">{wordCount} words</span>
-                  <span className="text-[#333]">·</span>
-                  <span className="text-2xs text-text-secondary">{readingTimeLabel}</span>
-                  {personalizationScore && (
-                    <>
+                {/* Quality score bar */}
+                {emailQuality && (
+                  <div className="border-t border-border">
+                    <div className="flex items-center gap-3 px-4 py-2 bg-surface-elevated/40">
+                      <span className="text-2xs text-text-secondary">{wordCount} words · {readingTimeLabel}</span>
                       <span className="text-[#333]">·</span>
-                      <span className={`text-2xs font-medium ${personalizationScore.color}`}>
-                        {personalizationScore.label}
-                      </span>
-                    </>
-                  )}
-                  <div className="ml-auto flex items-center gap-1.5">
-                    <button
-                      onClick={handleCopy}
-                      className="flex items-center gap-1 text-2xs text-text-secondary hover:text-text-primary transition-colors px-2 py-1 rounded hover:bg-surface"
-                    >
-                      {copied ? <Check className="w-3 h-3 text-success" /> : <Copy className="w-3 h-3" />}
-                      {copied ? 'Copied' : 'Copy'}
-                    </button>
+                      <button
+                        onClick={() => setShowQualityBreakdown(!showQualityBreakdown)}
+                        className={`flex items-center gap-1.5 text-2xs font-semibold ${emailQuality.color} hover:opacity-80 transition-opacity`}
+                      >
+                        <span className="w-5 h-5 rounded-full border flex items-center justify-center text-2xs font-bold" style={{ borderColor: 'currentColor' }}>
+                          {emailQuality.total}
+                        </span>
+                        {emailQuality.label}
+                        <ChevronDown className={`w-3 h-3 transition-transform ${showQualityBreakdown ? 'rotate-180' : ''}`} />
+                      </button>
+                      <div className="ml-auto flex items-center gap-1.5">
+                        <button
+                          onClick={handleCopy}
+                          className="flex items-center gap-1 text-2xs text-text-secondary hover:text-text-primary transition-colors px-2 py-1 rounded hover:bg-surface"
+                        >
+                          {copied ? <Check className="w-3 h-3 text-success" /> : <Copy className="w-3 h-3" />}
+                          {copied ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                    </div>
+                    {showQualityBreakdown && (
+                      <div className={`mx-4 mb-3 rounded-lg border p-3 ${emailQuality.bgColor}`}>
+                        <p className="text-2xs font-semibold text-text-secondary mb-2">Score breakdown</p>
+                        <div className="space-y-1.5">
+                          {emailQuality.breakdown.map(({ label, score, max, tip }) => (
+                            <div key={label} className="flex items-center gap-2">
+                              <span className="text-2xs text-text-secondary w-20 flex-shrink-0">{label}</span>
+                              <div className="flex-1 h-1 bg-surface-elevated rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all ${score === max ? 'bg-success/60' : score > 0 ? 'bg-accent/60' : 'bg-error/30'}`}
+                                  style={{ width: `${(score / max) * 100}%` }}
+                                />
+                              </div>
+                              <span className="text-2xs text-text-secondary w-10 text-right">{score}/{max}</span>
+                              <span className="text-2xs text-[#555] hidden sm:block">{tip}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
+                )}
 
                 {/* Action bar */}
                 <div className="flex items-center gap-2 px-4 py-3 border-t border-border bg-surface">

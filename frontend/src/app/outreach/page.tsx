@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Activity,
   Filter,
@@ -15,6 +16,7 @@ import {
   ArrowRight,
   StickyNote,
   ExternalLink,
+  CornerDownRight,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { OutreachRecord, Founder } from '@/lib/types';
@@ -164,6 +166,39 @@ function AddFounderModal({
         </div>
       </div>
     </div>
+  );
+}
+
+function FollowUpButton({ draftId }: { draftId: number }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+
+  const handleFollowUp = async () => {
+    setLoading(true);
+    try {
+      const result = await api.email.generateFollowup(draftId);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const newDraftId = (result as any).draft?.id;
+      if (newDraftId) {
+        router.push(`/email-studio?draft_id=${newDraftId}`);
+      }
+    } catch {
+      // fallback: open email studio
+      router.push(`/email-studio`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleFollowUp}
+      disabled={loading}
+      className="flex items-center gap-1 text-2xs text-text-secondary hover:text-accent transition-colors"
+    >
+      <CornerDownRight className="w-2.5 h-2.5" />
+      {loading ? 'Generating...' : 'Follow-up →'}
+    </button>
   );
 }
 
@@ -464,20 +499,25 @@ export default function OutreachPage() {
 
                       {/* Draft */}
                       <td className="px-4 py-3">
-                        {record.email_draft_id ? (
-                          <Link href={`/email-studio?draft_id=${record.email_draft_id}`}>
-                            <span className="text-xs text-accent hover:underline flex items-center gap-1">
-                              View Draft
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </span>
-                          </Link>
-                        ) : (
-                          <Link href={`/email-studio?founder_id=${record.founder_id}`}>
-                            <span className="text-xs text-text-secondary hover:text-accent transition-colors">
-                              Generate →
-                            </span>
-                          </Link>
-                        )}
+                        <div className="flex flex-col gap-1">
+                          {record.email_draft_id ? (
+                            <Link href={`/email-studio?draft_id=${record.email_draft_id}`}>
+                              <span className="text-xs text-accent hover:underline flex items-center gap-1">
+                                View Draft
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </span>
+                            </Link>
+                          ) : (
+                            <Link href={`/email-studio?founder_id=${record.founder_id}`}>
+                              <span className="text-xs text-text-secondary hover:text-accent transition-colors">
+                                Generate →
+                              </span>
+                            </Link>
+                          )}
+                          {record.email_draft_id && (record.status === 'sent_test' || record.status === 'drafted' || record.status === 'followed_up') && (
+                            <FollowUpButton draftId={record.email_draft_id} />
+                          )}
+                        </div>
                       </td>
 
                       {/* Notes */}

@@ -135,6 +135,8 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ test_email: testEmail }),
       }),
+    generateFollowup: (draftId: number): Promise<{ draft: EmailDraft; type: string; message: string }> =>
+      fetchJSON(`${API_BASE}/api/email/${draftId}/followup`, { method: 'POST' }),
   },
   outreach: {
     list: async (): Promise<OutreachRecord[]> => {
