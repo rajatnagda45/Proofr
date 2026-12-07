@@ -65,15 +65,34 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [seedSuccess, setSeedSuccess] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const [coldStart, setColdStart] = useState(false);
 
-  const fetchStats = async () => {
+  const fetchStats = async (isRetry = false) => {
     try {
       setLoading(true);
       setError(null);
       const data = await api.dashboard.stats();
+      setColdStart(false);
       setStats(data);
-    } catch (err) {
-      setError('Could not connect to backend. Make sure it\'s running on port 8000.');
+      // Auto-seed if database is empty
+      if ((data.total_founders ?? 0) === 0) {
+        try {
+          await api.seed();
+          const fresh = await api.dashboard.stats();
+          setStats(fresh);
+        } catch {
+          // ignore seed errors
+        }
+      }
+    } catch {
+      if (isRetry) {
+        setColdStart(true);
+        setError('waking_up');
+      } else {
+        setError('waking_up');
+        setColdStart(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -97,6 +116,17 @@ export default function DashboardPage() {
     fetchStats();
   }, []);
 
+  // Auto-retry on cold start (Render free tier takes ~30s to wake)
+  useEffect(() => {
+    if (error === 'waking_up' && retryCount < 6) {
+      const timer = setTimeout(() => {
+        setRetryCount((c) => c + 1);
+        fetchStats(true);
+      }, 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [error, retryCount]);
+
   const completeness = stats?.profile_completeness ?? 0;
   const isProfileComplete = completeness >= 70;
 
@@ -109,7 +139,7 @@ export default function DashboardPage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={fetchStats}
+            onClick={() => fetchStats(false)}
             className="gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -119,19 +149,25 @@ export default function DashboardPage() {
       />
 
       <div className="p-6 max-w-5xl mx-auto space-y-6">
-        {/* Error state */}
-        {error && (
-          <div className="flex items-start gap-3 bg-error/5 border border-error/20 rounded-lg p-4">
-            <AlertCircle className="w-4 h-4 text-error mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-sm text-error font-medium">Backend unreachable</p>
-              <p className="text-xs text-text-secondary mt-1">{error}</p>
+        {/* Cold start / backend waking up */}
+        {error === 'waking_up' && (
+          <div className="flex items-start gap-3 bg-accent/5 border border-accent/20 rounded-lg p-4">
+            <RefreshCw className="w-4 h-4 text-accent mt-0.5 flex-shrink-0 animate-spin" />
+            <div className="flex-1">
+              <p className="text-sm font-medium text-text-primary">Backend is waking up</p>
+              <p className="text-xs text-text-secondary mt-1">
+                Render free tier sleeps after 15 minutes of inactivity. Cold start takes ~30 seconds.
+                Auto-retrying… ({retryCount}/6)
+              </p>
             </div>
+            <Button variant="ghost" size="sm" onClick={() => { setRetryCount(0); fetchStats(false); }}>
+              Retry now
+            </Button>
           </div>
         )}
 
-        {/* Seed button for empty DB */}
-        {!error && stats?.total_founders === 0 && (
+        {/* Seed button for empty DB (fallback if auto-seed failed) */}
+        {!error && !seeding && stats?.total_founders === 0 && (
           <div className="flex items-center gap-4 bg-accent/5 border border-accent/20 rounded-lg p-4">
             <Database className="w-4 h-4 text-accent flex-shrink-0" />
             <div className="flex-1">
