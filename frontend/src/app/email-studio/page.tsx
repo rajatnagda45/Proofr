@@ -29,10 +29,12 @@ function SendTestDialog({
   onConfirm,
   onCancel,
   loading,
+  error,
 }: {
   onConfirm: (email: string) => void;
   onCancel: () => void;
   loading: boolean;
+  error: string | null;
 }) {
   const [email, setEmail] = useState('');
   return (
@@ -77,6 +79,13 @@ function SendTestDialog({
             className="w-full px-3 py-2 bg-surface border border-border rounded-md text-sm text-text-primary placeholder:text-[#444] focus:outline-none focus:border-accent/50"
           />
         </div>
+
+        {error && (
+          <div className="flex items-start gap-2 bg-error/5 border border-error/20 rounded-lg p-3 mb-4">
+            <AlertCircle className="w-3.5 h-3.5 text-error flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-error">{error}</p>
+          </div>
+        )}
 
         <div className="flex gap-2 justify-end">
           <Button variant="ghost" size="sm" onClick={onCancel}>
@@ -124,6 +133,7 @@ function EmailStudioContent() {
   const [saving, setSaving] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
   const [showSendDialog, setShowSendDialog] = useState(false);
+  const [sendDialogError, setSendDialogError] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [founderSearch, setFounderSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -207,14 +217,21 @@ function EmailStudioContent() {
   const handleSendTest = async (email: string) => {
     if (!currentDraft) return;
     setSendingTest(true);
+    setSendDialogError(null);
     try {
       await api.email.sendTest(currentDraft.id, email);
       setShowSendDialog(false);
+      setSendDialogError(null);
       setSuccess(`Test email sent to ${email}!`);
       setTimeout(() => setSuccess(null), 4000);
       fetchData();
-    } catch {
-      setError('Failed to send test email.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to send test email.';
+      if (msg.includes('403')) {
+        setSendDialogError('SMTP not configured on this deployment. Set EMAIL_TEST_RECIPIENT, SMTP_USER, and SMTP_PASSWORD in your backend environment to enable sending.');
+      } else {
+        setSendDialogError(msg || 'Failed to send test email.');
+      }
     } finally {
       setSendingTest(false);
     }
@@ -587,8 +604,9 @@ function EmailStudioContent() {
       {showSendDialog && (
         <SendTestDialog
           onConfirm={handleSendTest}
-          onCancel={() => setShowSendDialog(false)}
+          onCancel={() => { setShowSendDialog(false); setSendDialogError(null); }}
           loading={sendingTest}
+          error={sendDialogError}
         />
       )}
     </div>
