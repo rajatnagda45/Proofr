@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: proofr-backend
+    env: python
+    region: singapore
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:///./proofr.db
+      - key: FRONTEND_URL
+        sync: false
+      - key: EMAIL_TEST_RECIPIENT
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
