@@ -6,7 +6,7 @@ A full-stack cold-emailing platform for job seekers targeting Indian startups. I
 
 | | URL |
 |---|---|
-| **Frontend** | https://proofr-frontend.vercel.app |
+| **Frontend** | https://frontend-brown-sigma-50.vercel.app |
 | **Backend API** | https://proofr-backend.onrender.com |
 | **API Docs** | https://proofr-backend.onrender.com/docs |
 
