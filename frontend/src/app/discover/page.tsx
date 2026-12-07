@@ -176,7 +176,7 @@ export default function DiscoverPage() {
         search: search || undefined,
         industry: industry || undefined,
         stage: stage || undefined,
-        limit: 20,
+        limit: 100,
       });
       setFounders(data.results);
     } catch {
