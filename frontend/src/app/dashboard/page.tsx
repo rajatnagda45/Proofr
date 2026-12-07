@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   RefreshCw,
   Database,
+  ChevronRight,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { DashboardStats } from '@/lib/types';
@@ -207,6 +208,63 @@ export default function DashboardPage() {
             loading={loading}
           />
         </div>
+
+        {/* Outreach pipeline funnel */}
+        {!loading && stats && stats.total_founders > 0 && (
+          <div className="bg-surface border border-border rounded-lg p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-accent" />
+                Outreach Pipeline
+              </h2>
+              <span className="text-xs text-text-secondary">
+                Discovery → Outreach conversion
+              </span>
+            </div>
+            <div className="space-y-2.5">
+              {[
+                { label: 'Founders Indexed', value: stats.total_founders, color: 'bg-blue-500/50', textColor: 'text-blue-400' },
+                { label: 'Tracked in CRM', value: stats.outreach_records ?? 0, color: 'bg-accent/50', textColor: 'text-accent' },
+                { label: 'Emails Drafted', value: stats.emails_drafted ?? 0, color: 'bg-warning/50', textColor: 'text-warning' },
+                { label: 'Tests Sent', value: stats.emails_sent ?? 0, color: 'bg-success/50', textColor: 'text-success' },
+              ].map(({ label, value, color, textColor }) => {
+                const pct = stats.total_founders > 0 ? Math.min((value / stats.total_founders) * 100, 100) : 0;
+                const displayPct = stats.total_founders > 0
+                  ? value === stats.total_founders
+                    ? '100%'
+                    : `${((value / stats.total_founders) * 100).toFixed(0)}%`
+                  : '—';
+                return (
+                  <div key={label} className="flex items-center gap-3">
+                    <span className="text-xs text-text-secondary w-36 flex-shrink-0">{label}</span>
+                    <div className="flex-1 h-1.5 bg-surface-elevated rounded-full overflow-hidden">
+                      <div
+                        className={`h-full ${color} rounded-full transition-all duration-700`}
+                        style={{ width: value > 0 ? `${Math.max(pct, 3)}%` : '0%' }}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 w-20 justify-end">
+                      <span className={`text-xs font-semibold ${textColor}`}>{value}</span>
+                      <span className="text-2xs text-[#555]">{displayPct}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 pt-3 border-t border-border flex items-center justify-between">
+              <p className="text-xs text-text-secondary">
+                {stats.outreach_records > 0
+                  ? `${((stats.emails_drafted / Math.max(stats.outreach_records, 1)) * 100).toFixed(0)}% of tracked founders have an email draft`
+                  : 'Start by discovering founders and generating emails'}
+              </p>
+              <Link href="/discover">
+                <button className="flex items-center gap-1 text-xs text-accent hover:underline">
+                  Discover more <ChevronRight className="w-3 h-3" />
+                </button>
+              </Link>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Quick Actions */}

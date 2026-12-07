@@ -304,6 +304,74 @@ export default function DiscoverPage() {
           </div>
         )}
 
+        {/* Top 3 picks for you */}
+        {!loading && hasProfile && founders.length >= 3 && !search && !industry && !stage && (
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-5 h-5 rounded-full bg-accent/20 flex items-center justify-center">
+                <Zap className="w-3 h-3 text-accent" />
+              </div>
+              <span className="text-sm font-semibold text-text-primary">Top picks for you</span>
+              <span className="text-xs text-text-secondary ml-1">— ranked by profile match</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {[...founders]
+                .sort((a, b) => (b.match_score ?? 0) - (a.match_score ?? 0))
+                .slice(0, 3)
+                .map((founder, i) => (
+                  <div
+                    key={founder.id}
+                    className={`relative bg-surface border rounded-lg p-4 transition-all hover:border-accent/40 ${
+                      i === 0
+                        ? 'border-accent/40 ring-1 ring-accent/10'
+                        : 'border-border'
+                    }`}
+                  >
+                    {i === 0 && (
+                      <div className="absolute -top-2.5 left-3">
+                        <span className="text-2xs bg-accent text-black font-bold px-2 py-0.5 rounded-full tracking-wide">
+                          BEST MATCH
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-start justify-between gap-2 mt-1">
+                      <div>
+                        <p className="text-sm font-semibold text-text-primary">{founder.name}</p>
+                        <p className="text-xs text-text-secondary">{founder.role} · {founder.startup?.name}</p>
+                      </div>
+                      {(founder.match_score ?? 0) > 0 && (
+                        <span className={`text-sm font-bold flex-shrink-0 ${
+                          (founder.match_score ?? 0) >= 70 ? 'text-success' :
+                          (founder.match_score ?? 0) >= 50 ? 'text-accent' : 'text-warning'
+                        }`}>
+                          {founder.match_score}
+                        </span>
+                      )}
+                    </div>
+                    {founder.match_reasons && founder.match_reasons[0] && (
+                      <p className="text-2xs text-text-secondary mt-2 leading-relaxed line-clamp-2">
+                        {founder.match_reasons[0]}
+                      </p>
+                    )}
+                    <div className="flex gap-2 mt-3">
+                      <button
+                        onClick={() => handleGenerateEmail(founder)}
+                        className="flex-1 text-2xs font-medium text-center py-1.5 bg-accent/10 text-accent border border-accent/20 rounded hover:bg-accent/20 transition-colors"
+                      >
+                        Generate Email
+                      </button>
+                      <Link href={`/founders/${founder.id}`} className="flex-1">
+                        <button className="w-full text-2xs font-medium text-center py-1.5 bg-surface-elevated text-text-secondary border border-border rounded hover:text-text-primary transition-colors">
+                          View Profile
+                        </button>
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
         {/* Results grid */}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">

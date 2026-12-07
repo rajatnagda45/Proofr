@@ -17,6 +17,8 @@ import {
   Clock,
   ChevronDown,
   Sparkles,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { EmailDraft, Founder, Profile } from '@/lib/types';
@@ -134,6 +136,7 @@ function EmailStudioContent() {
   const [sendingTest, setSendingTest] = useState(false);
   const [showSendDialog, setShowSendDialog] = useState(false);
   const [sendDialogError, setSendDialogError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [founderSearch, setFounderSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -254,6 +257,28 @@ function EmailStudioContent() {
   );
 
   const noProfile = !profile;
+
+  const wordCount = editedBody ? editedBody.trim().split(/\s+/).filter(Boolean).length : 0;
+  const readingTimeSec = Math.ceil(wordCount / 3);
+  const readingTimeLabel = readingTimeSec < 60 ? `${readingTimeSec}s read` : `${Math.ceil(readingTimeSec / 60)}m read`;
+  const personalizationScore = editedBody
+    ? (() => {
+        const specific = [selectedFounder?.name, selectedFounder?.startup?.name, selectedFounder?.startup?.industry]
+          .filter(Boolean)
+          .filter((s) => editedBody.toLowerCase().includes((s as string).toLowerCase())).length;
+        if (specific >= 3) return { label: 'Highly personalized', color: 'text-success' };
+        if (specific >= 2) return { label: 'Personalized', color: 'text-accent' };
+        return { label: 'Generic', color: 'text-warning' };
+      })()
+    : null;
+
+  const handleCopy = () => {
+    const text = `Subject: ${editedSubject}\n\n${editedBody}`;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
 
   return (
     <div className="min-h-screen">
@@ -482,6 +507,30 @@ function EmailStudioContent() {
                         className="w-full px-3 py-2 bg-surface-elevated border border-border rounded-md text-sm text-text-primary focus:outline-none focus:border-accent/50 resize-none font-mono leading-relaxed"
                       />
                     )}
+                  </div>
+                </div>
+
+                {/* Quality signals bar */}
+                <div className="flex items-center gap-3 px-4 py-2 border-t border-border bg-surface-elevated/40">
+                  <span className="text-2xs text-text-secondary">{wordCount} words</span>
+                  <span className="text-[#333]">·</span>
+                  <span className="text-2xs text-text-secondary">{readingTimeLabel}</span>
+                  {personalizationScore && (
+                    <>
+                      <span className="text-[#333]">·</span>
+                      <span className={`text-2xs font-medium ${personalizationScore.color}`}>
+                        {personalizationScore.label}
+                      </span>
+                    </>
+                  )}
+                  <div className="ml-auto flex items-center gap-1.5">
+                    <button
+                      onClick={handleCopy}
+                      className="flex items-center gap-1 text-2xs text-text-secondary hover:text-text-primary transition-colors px-2 py-1 rounded hover:bg-surface"
+                    >
+                      {copied ? <Check className="w-3 h-3 text-success" /> : <Copy className="w-3 h-3" />}
+                      {copied ? 'Copied' : 'Copy'}
+                    </button>
                   </div>
                 </div>
 

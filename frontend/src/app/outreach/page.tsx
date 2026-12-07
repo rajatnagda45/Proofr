@@ -272,6 +272,43 @@ export default function OutreachPage() {
       />
 
       <div className="p-6 space-y-4">
+        {/* Pipeline stages mini-bar */}
+        {!loading && records.length > 0 && (
+          <div className="bg-surface border border-border rounded-lg p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Activity className="w-3.5 h-3.5 text-text-secondary" />
+              <span className="text-xs font-semibold text-text-primary">Pipeline</span>
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              {[
+                { label: 'Discovered', key: 'discovered', color: 'bg-blue-500/20 text-blue-400 border-blue-500/20' },
+                { label: 'Drafted', key: 'drafted', color: 'bg-warning/20 text-warning border-warning/20' },
+                { label: 'Sent Test', key: 'sent_test', color: 'bg-accent/20 text-accent border-accent/20' },
+                { label: 'Followed Up', key: 'followed_up', color: 'bg-purple-500/20 text-purple-400 border-purple-500/20' },
+                { label: 'Replied', key: 'replied', color: 'bg-success/20 text-success border-success/20' },
+                { label: 'Interested', key: 'interested', color: 'bg-green-400/20 text-green-400 border-green-400/20' },
+              ].map(({ label, key, color }) => {
+                const count = records.filter((r) => r.status === key).length;
+                if (count === 0) return null;
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setStatusFilter(key)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-all ${color} ${statusFilter === key ? 'ring-1 ring-current' : 'opacity-70 hover:opacity-100'}`}
+                  >
+                    {label}
+                    <span className="font-bold">{count}</span>
+                  </button>
+                );
+              })}
+              <div className="ml-auto flex items-center gap-1 text-xs text-text-secondary">
+                <span className="font-semibold text-text-primary">{records.length}</span>
+                <span>total</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Toasts */}
         {error && (
           <div className="flex items-center gap-2 bg-error/5 border border-error/20 rounded-lg p-3">
